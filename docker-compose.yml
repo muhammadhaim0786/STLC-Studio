@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: stlc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stlc-local-dev}
+      POSTGRES_DB: stlc_studio
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stlc -d stlc_studio"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://stlc:${POSTGRES_PASSWORD:-stlc-local-dev}@db:5432/stlc_studio
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      AI_PROVIDER: ${AI_PROVIDER:-template}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
